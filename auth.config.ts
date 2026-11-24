@@ -1,13 +1,7 @@
-
 import type { NextAuthConfig } from "next-auth";
 
 // Pages that require a signed-in student.
-const PROTECTED_PREFIXES = [
-  "/dashboard",
-  "/assignments",
-  "/study-sessions",
-  "/deadlines",
-];
+const PROTECTED_PREFIXES = ["/dashboard", "/assignments", "/study-sessions", "/deadlines"];
 
 const AUTH_PAGES = ["/login", "/register"];
 
@@ -30,8 +24,7 @@ export const authConfig = {
       const path = nextUrl.pathname;
 
       const isProtectedRoute = PROTECTED_PREFIXES.some(
-        (prefix) =>
-          path === prefix || path.startsWith(`${prefix}/`)
+        (prefix) => path === prefix || path.startsWith(`${prefix}/`),
       );
 
       if (isProtectedRoute) {
@@ -39,9 +32,7 @@ export const authConfig = {
       }
 
       if (isSignedIn && AUTH_PAGES.includes(path)) {
-        return Response.redirect(
-          new URL("/dashboard", nextUrl)
-        );
+        return Response.redirect(new URL("/dashboard", nextUrl));
       }
 
       return true;

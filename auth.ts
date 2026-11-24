@@ -23,10 +23,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const { email, password } = parsed.data;
         const user = await prisma.user.findUnique({ where: { email } });
-        const passwordMatches = await bcrypt.compare(
-          password,
-          user?.passwordHash ?? TIMING_PLACEHOLDER_HASH,
-        );
+        const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? TIMING_PLACEHOLDER_HASH);
         if (!user || !passwordMatches) return null;
 
         return { id: user.id, name: user.name, email: user.email };
