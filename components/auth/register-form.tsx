@@ -15,7 +15,13 @@ export function RegisterForm() {
           {state.message}
         </p>
       )}
-      <FormField id="name" label="Name" autoComplete="name" defaultValue={state.values?.name} errors={state.fieldErrors?.name} />
+      <FormField
+        id="name"
+        label="Name"
+        autoComplete="name"
+        defaultValue={state.values?.name}
+        errors={state.fieldErrors?.name}
+      />
       <FormField
         id="email"
         label="Email"

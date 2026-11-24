@@ -8,9 +8,18 @@ type FormFieldProps = {
   hint?: string;
 };
 
-export function FormField({ id, label, type = "text", autoComplete, defaultValue, errors, hint }: FormFieldProps) {
+export function FormField({
+  id,
+  label,
+  type = "text",
+  autoComplete,
+  defaultValue,
+  errors,
+  hint,
+}: FormFieldProps) {
   const hasError = Boolean(errors?.length);
-  const describedBy = [hint && `${id}-hint`, hasError && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  const describedBy =
+    [hint && `${id}-hint`, hasError && `${id}-error`].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -36,7 +45,7 @@ export function FormField({ id, label, type = "text", autoComplete, defaultValue
         </p>
       )}
       {hasError && (
-        <p id={`${id}-error`} className="text-sm text-red-700">
+        <p id={`${id}-error`} className="text-sm text-red-800">
           {errors!.join(" ")}
         </p>
       )}
