@@ -1,144 +1,168 @@
 # StudyTrack – Student Study Planner
 
-StudyTrack is a web application that helps students organize schoolwork and manage their time. Students can keep track of assignments, plan study activities, remember deadlines, and monitor their progress. The app is designed to work on phones and computers.
+StudyTrack is a web application that helps students organize schoolwork and manage their time. Students create a private account, keep track of assignments and due dates, plan study sessions, and see their progress at a glance. It works on phones and computers.
 
-## Problem
+- **Live application:** [studytrack-student-planner.vercel.app](https://studytrack-student-planner.vercel.app)
+- **Repository:** [github.com/JaOnwude/studytrack-student-planner](https://github.com/JaOnwude/studytrack-student-planner)
+- **Project board:** [StudyTrack board](https://github.com/users/JaOnwude/projects/1)
+- **Specification:** [specs/specification.md](specs/specification.md) (detailed MVP spec: [specs/001-study-planner/spec.md](specs/001-study-planner/spec.md))
 
-Students can find it difficult to manage assignments, study time, and deadlines. StudyTrack helps them stay organized, avoid missed assignments, and complete their schoolwork on time.
+## The problem
 
-## MVP features
+Students juggle assignments from several classes, each with its own due date, and study time is easy to put off until the night before. StudyTrack keeps everything in one place, flags what is due today or overdue, and helps students plan when they will actually study.
 
-- Create an account, log in, and log out
-- Add, view, edit, and delete assignments
-- Plan and manage study activities
-- See upcoming assignment deadlines
-- Mark assignments complete and track progress
+## Features
 
-## Planned data
-
-- **Assignment:** A student's task, details, due date, and completion status
-- **Study session:** A planned study activity and its scheduled time
-
-The team will confirm the final data model in the project specification.
+- **Accounts:** sign up, log in and log out with email and password. Every page, API route and database query is limited to the signed-in student's own data.
+- **Dashboard:** pending, overdue and completed counts, overall progress, the next five deadlines and the next study sessions.
+- **Assignments (full CRUD):** add, view, edit, mark complete or pending, and delete assignments, with overdue items highlighted.
+- **Study sessions (full CRUD):** plan a session (topic, date and time, length, notes), edit it, mark it completed or cancelled, delete it, and see total time studied. Times are shown in the student's own time zone.
+- **Deadlines:** a dedicated view of upcoming and overdue work.
+- **Responsive, accessible design:** sidebar navigation on desktop and a menu button on phones, a skip link, labelled form fields with linked error messages, live announcements for screen readers, and empty states on every list.
+- **Metadata:** a title and description on every page, Open Graph and Twitter preview tags with a shared preview image, `robots.txt` and `sitemap.xml`.
 
 ## Technology
 
-- Next.js with the App Router
-- TypeScript
-- Tailwind CSS
-- Database: Supabase PostgreSQL
-- ORM and migrations: Prisma 7 (`prisma/schema.prisma`)
-- Authentication: Auth.js v5 with email and password (Credentials provider, bcrypt-hashed passwords, JWT session cookie)
-- Hosting: Vercel
+| Area | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router, Turbopack, Cache Components) with React 19 |
+| Language | TypeScript (strict) |
+| Styling | Tailwind CSS 4, Inter font (bundled in `app/fonts`) |
+| Database | Supabase PostgreSQL |
+| ORM and migrations | Prisma 7 with the `@prisma/adapter-pg` driver adapter |
+| Authentication | Auth.js v5 (`next-auth@5`), Credentials provider, bcrypt-hashed passwords, JWT session cookie |
+| Validation | Zod 4 |
+| Code quality | ESLint (`eslint.config.mjs`) and Prettier (`.prettierrc.json`) |
+| Hosting | Vercel |
 
-## Database and sign-in setup
+## Design system
 
-1. Copy `.env.example` to `.env` and fill in `DATABASE_URL`, `DIRECT_URL`, and `AUTH_SECRET`. The team lead shares these privately. Never commit `.env` or post it in chat.
-2. Run `npm install`. This also generates the Prisma client into `generated/`.
-3. Run `npm run db:migrate` to create or update your database tables.
-4. Run `npm run dev` and open `/register`.
+- **Colors:** primary blue (`blue-800` `#1E40AF` for buttons and the active page, `blue-600` `#2563EB` for the logo and large numbers), slate grays for text and borders, green for completed, yellow and amber for pending or warnings, red for overdue and errors. Every text and background pair meets WCAG AAA contrast (7:1 for normal text).
+- **Type:** Inter. Page titles `text-3xl` bold, section titles `text-xl` semibold, body `text-base`, labels and meta `text-sm`.
+- **Components:** white `rounded-xl` cards with `shadow-sm`, rounded status badges, and consistent buttons and inputs, all shared from `components/ui/`.
+- **Layouts:** work from 320px wide with no horizontal scrolling.
 
-### API routes
+## Project structure
 
-All assignment routes need a signed-in student (401 otherwise) and only ever see that student's assignments. Dates are `"YYYY-MM-DD"`; status is `PENDING` or `COMPLETED`.
+```
+app/
+  (auth)/login, (auth)/register   Sign-up and login pages, plus their Server Actions
+  dashboard/, assignments/,        Signed-in pages; each layout wraps the page in AppShell
+  study-sessions/, deadlines/
+  api/                             JSON Route Handlers (see "API routes" below)
+  layout.tsx                       Root layout and site-wide metadata
+  robots.ts, sitemap.ts,           Generated robots.txt, sitemap.xml, favicon and
+  icon.svg, opengraph-image.png    social preview image
+components/
+  ui/                              Shared building blocks: PageHeader, Card, StatCard,
+                                   StatusBadge, EmptyState, LocalTime, button and input styles
+  nav/                             AppShell, NavLinks, MobileMenu, UserMenu
+  auth/                            AuthCard, FormField, SubmitButton, login and register forms
+  assignments/, study-sessions/,   Feature components (client components that call the API)
+  dashboard/
+lib/
+  dal.ts                           requireUser() and getCurrentUser(): the signed-in student
+  prisma.ts                        The shared Prisma client
+  assignments.ts, study-sessions.ts  Server-only data access, always scoped to one student
+  api-client.ts                    Browser helper for calling the API routes
+  validation.ts                    Zod schemas for every form and request body
+prisma/                            schema.prisma and migrations
+scripts/seed-demo.mjs              Creates or resets the demo account
+```
+
+**Data flow:** a page (Server Component) loads the student's first data with `requireUser()` inside `<Suspense>`, then passes it to a Client Component such as `AssignmentManager`. Every change after that goes from the browser to a Route Handler (`/api/assignments`, `/api/study-sessions`), which checks the session, validates the body with Zod and reads or writes the database through Prisma.
+
+## Data model
+
+- **User:** id, name, email (unique), passwordHash, timestamps
+- **Assignment:** id, userId, title, description, dueDate (a calendar day stored at UTC midnight), status `PENDING | COMPLETED`, timestamps
+- **StudySession:** id, userId, topic, scheduledAt (a moment in time), durationMinutes (5-600), notes, status `PLANNED | COMPLETED | CANCELLED`, timestamps
+
+A user has many assignments and many study sessions; deleting a user deletes them too. Row-level security is enabled on every table so Supabase's public Data API cannot read them; the app connects through Prisma only.
+
+## API routes
+
+Every route except `/api/hello` needs a signed-in student and returns `401 { error }` otherwise. A student only ever sees their own records: another student's id returns `404`. Request bodies are validated, and invalid input returns `400 { error, fieldErrors }`.
 
 | Method and path | Body | Returns |
 |---|---|---|
-| `GET /api/hello` | | `{ message }` |
+| `GET /api/hello` | | `{ message }` (health check) |
 | `GET /api/assignments` | | `{ assignments: [...] }`, soonest due first |
-| `POST /api/assignments` | `{ title, description?, dueDate }` | `201 { assignment }`, or `400 { error, fieldErrors }` |
-| `PATCH /api/assignments/:id` | any of `{ title, description, dueDate, status }` | `{ assignment }`, or 404 if it isn't yours |
-| `DELETE /api/assignments/:id` | | `204`, or 404 if it isn't yours |
+| `POST /api/assignments` | `{ title, description?, dueDate: "YYYY-MM-DD" }` | `201 { assignment }` |
+| `PATCH /api/assignments/:id` | any of `{ title, description, dueDate, status }` | `{ assignment }` |
+| `DELETE /api/assignments/:id` | | `204` |
 | `GET /api/study-sessions` | | `{ studySessions: [...] }`, earliest first |
-| `POST /api/study-sessions` | `{ topic, scheduledAt (ISO date-time), durationMinutes (5-600), notes? }` | `201 { studySession }`, or `400 { error, fieldErrors }` |
-| `PATCH /api/study-sessions/:id` | any of `{ topic, scheduledAt, durationMinutes, notes, status }` (`PLANNED`, `COMPLETED`, `CANCELLED`) | `{ studySession }`, or 404 if it isn't yours |
-| `DELETE /api/study-sessions/:id` | | `204`, or 404 if it isn't yours |
+| `POST /api/study-sessions` | `{ topic, scheduledAt (ISO date-time), durationMinutes (5-600), notes? }` | `201 { studySession }` |
+| `PATCH /api/study-sessions/:id` | any of `{ topic, scheduledAt, durationMinutes, notes, status }` | `{ studySession }` |
+| `DELETE /api/study-sessions/:id` | | `204` |
 
-### Rules for features that touch student data
-
-- Get the signed-in student with `requireUser()` (pages and server actions) or `getCurrentUser()` (API routes; return 401 when it is `null`) from `lib/dal.ts`.
-- Always take the user id from that helper, never from a form, the request body, or the URL, and include it in every query: `prisma.assignment.findMany({ where: { userId: user.id } })`. For updates and deletes, use `updateMany`/`deleteMany` with both `id` and `userId` so students can only change their own records.
-- To change tables, edit `prisma/schema.prisma` and run `npm run db:migrate -- --name describe-change`, then commit the new folder in `prisma/migrations/`. Don't edit tables in the Supabase dashboard.
-- New private pages go under a prefix listed in `PROTECTED_PREFIXES` in `auth.config.ts` (`/dashboard`, `/assignments`, `/study-sessions`).
+Sign-up, login and logout use Server Actions in `app/(auth)/actions.ts`, and Auth.js serves its own routes under `/api/auth/*`.
 
 ## Getting started
 
 ### Prerequisites
 
-- Node.js compatible with the installed Next.js version
-- npm
+- Node.js 20.9 or newer, and npm
+- A Supabase project (free tier is fine)
 
-### Install and run locally
+### Run it locally
 
-```bash
-git clone https://github.com/JaOnwude/studytrack-student-planner.git
-cd studytrack-student-planner
-npm install
-npm run dev
-```
+1. Clone and install:
+   ```bash
+   git clone https://github.com/JaOnwude/studytrack-student-planner.git
+   cd studytrack-student-planner
+   npm install
+   ```
+   `npm install` also generates the Prisma client into `generated/`.
+2. Copy `.env.example` to `.env` and fill in:
+   - `DATABASE_URL`: Supabase **transaction pooler** connection string (port 6543, ends with `?pgbouncer=true`)
+   - `DIRECT_URL`: Supabase **session pooler** connection string (port 5432), used for migrations
+   - `AUTH_SECRET`: a random secret, for example from `npx auth secret` or `openssl rand -base64 32`
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+   Never commit `.env` or share its values in chat.
+3. Create the tables: `npm run db:migrate`
+4. Optional: create the demo account with sample data: `npm run db:seed-demo` (it asks for an email, a name and a password, typed hidden).
+5. Start the app: `npm run dev`, then open [http://localhost:3000](http://localhost:3000) and register.
 
-### Available scripts
+### Scripts
 
-```bash
-npm run dev
-```
+| Script | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Generates the Prisma client and builds for production |
+| `npm run start` | Runs the production build |
+| `npm run lint` | ESLint |
+| `npm run format` / `npm run format:check` | Formats the code with Prettier / checks it |
+| `npm run db:migrate` | Creates and applies a migration after a schema change |
+| `npm run db:deploy` | Applies existing migrations (production) |
+| `npm run db:studio` | Opens Prisma Studio |
+| `npm run db:seed-demo` | Creates or resets the demo account and its sample data |
 
-Starts the local development server.
+### Deploy to Vercel
 
-```bash
-npm run build
-```
-
-Builds the application for production.
-
-```bash
-npm run start
-```
-
-Runs the production build.
-
-```bash
-npm run lint
-```
-
-Checks the code with ESLint, if this script is configured in `package.json`.
+1. In Vercel, **Add New → Project** and import this GitHub repository. Keep the Next.js preset and the default build command (`npm run build`, which runs `prisma generate` first).
+2. Under **Environment Variables**, add `DATABASE_URL`, `DIRECT_URL` and `AUTH_SECRET` for Production and Preview. Use a different `AUTH_SECRET` from your local one.
+3. Click **Deploy**. Every push to `main` redeploys production, and every pull request gets its own preview URL.
+4. When the schema changes, run `npm run db:deploy` against the production database before (or right after) merging.
 
 ## Team members
 
-## Team members
-
-- **Onwude James Uchenna** (team leader): database, authentication, team coordination
-- **Nsikak Christopher Eyo**: homepage, navigation, API hello endpoint
-- **Precious Ayomide Fabiyi**: assignment management
-
-Update team roles and participation as the team agrees.
+- **Onwude James Uchenna** (team leader W03-W04): Supabase database and Prisma, authentication, homepage and dashboard, study sessions, deployment, metadata and shared UI components
+- **Precious Ayomide Fabiyi** (team leader W05): assignment management, deadline tracking
+- **Nsikak Christopher Eyo** (team leader W06): project specification and constitution, responsive navigation and app layout, testing and quality assurance
 
 ## Team workflow
 
-- Create a feature branch for each task, such as `feature/assignment-crud`.
-- Do not push feature work directly to `main`.
-- Open a pull request to merge work into `main`.
-- Have at least one other team member review each pull request before merging.
-- Track tasks and blockers on the GitHub Project board.
+- One feature branch per issue (`feature/<short-name>`), opened as a pull request into `main` with `Closes #<issue>`.
+- Every pull request is reviewed by a teammate before it is merged, using `[blocker]`, `[suggestion]`, `[nit]` and `[question]` comments.
+- Work is tracked on the GitHub Project board.
+- Run `npm run lint`, `npm run format` and `npm run build` before opening a pull request.
 
-## Project links
+## Known issues and opportunities
 
-## Project links
-
-- Repository: [StudyTrack on GitHub](https://github.com/JaOnwude/studytrack-student-planner)
-- GitHub Project board: [StudyTrack board](https://github.com/users/JaOnwude/projects/1)
-- Project specification: [specs/specification.md](specs/specification.md) (detailed MVP spec: [specs/001-study-planner/spec.md](specs/001-study-planner/spec.md))
-- Deployed application: [studytrack-student-planner.vercel.app](https://studytrack-student-planner.vercel.app)
-
-## Next.js resources
-
-This project was bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-- [Next.js documentation](https://nextjs.org/docs)
-- [Next.js App Router guide](https://nextjs.org/docs/app)
-
-## Project status
-
-The team selected StudyTrack as its project direction. The MVP scope, database, authentication provider, and hosting platform will be finalized in the project specification.
+- **No automated test suite yet.** Features were tested by hand on desktop and mobile, plus Lighthouse and contrast checks. Unit tests for `lib/*-utils.ts` and end-to-end tests with Playwright are the next step.
+- **No password reset or email verification.** Adding an email provider would allow both.
+- **The demo account is shared.** Anyone using it can change its data; `npm run db:seed-demo` resets it.
+- **Deadlines and study sessions are separate.** Linking a study session to an assignment would let students plan time for a specific deadline.
+- **No reminders.** Email or push reminders before a deadline or a planned session would make the app more useful.
+- **Free-tier hosting.** The first request after a quiet period can be slower while the database wakes up.
