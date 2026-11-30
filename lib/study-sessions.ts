@@ -1,9 +1,11 @@
 import "server-only";
 import type { StudySession as StudySessionRow } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { StudySessionStatus } from "@/lib/study-session-utils";
 import type { StudySessionInput, StudySessionUpdate } from "@/lib/validation";
 
-export type StudySessionStatus = "PLANNED" | "COMPLETED" | "CANCELLED";
+// One definition of the statuses, shared with the browser helpers.
+export type { StudySessionStatus };
 
 // What the browser receives. scheduledAt is an ISO 8601 moment in UTC; the browser
 // shows it in the student's own time zone.

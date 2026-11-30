@@ -3,11 +3,12 @@ import { Suspense } from "react";
 import { DashboardSummary } from "@/components/dashboard/DashboardSummary";
 import { listAssignments } from "@/lib/assignments";
 import { requireUser } from "@/lib/dal";
+import { listStudySessions } from "@/lib/study-sessions";
 
 export const metadata: Metadata = {
   title: "Dashboard",
   description:
-    "Your StudyTrack overview: assignment progress and what is due next.",
+    "Your StudyTrack overview: assignment progress, what is due next, and your upcoming study sessions.",
 };
 
 export default function DashboardPage() {
@@ -21,6 +22,6 @@ export default function DashboardPage() {
 
 async function Dashboard() {
   const user = await requireUser();
-  const assignments = await listAssignments(user.id);
-  return <DashboardSummary name={user.name} assignments={assignments} />;
+  const [assignments, sessions] = await Promise.all([listAssignments(user.id), listStudySessions(user.id)]);
+  return <DashboardSummary name={user.name} assignments={assignments} sessions={sessions} />;
 }

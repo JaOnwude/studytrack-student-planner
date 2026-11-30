@@ -1,5 +1,6 @@
 import "server-only";
 import type { Assignment as AssignmentRow } from "@/generated/prisma/client";
+import type { AssignmentStatus } from "@/lib/assignment-utils";
 import { prisma } from "@/lib/prisma";
 import type { AssignmentInput, AssignmentUpdate } from "@/lib/validation";
 
@@ -10,7 +11,7 @@ export type AssignmentDTO = {
   title: string;
   description: string;
   dueDate: string;
-  status: "PENDING" | "COMPLETED";
+  status: AssignmentStatus;
 };
 
 // Due dates are stored as midnight UTC on that day, so they read back as the same day

@@ -1,63 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import type { StudySessionDTO } from "@/lib/study-sessions";
 import {
   SESSION_STATUS_LABEL,
   formatDuration,
-  formatSessionTime,
   fromLocalInputValue,
   isPastPlanned,
   summarizeSessions,
   toLocalInputValue,
   type StudySessionStatus,
 } from "@/lib/study-session-utils";
+import { callApi, type FieldErrors } from "@/lib/api-client";
+import { Card } from "@/components/ui/Card";
+import { LocalTime } from "@/components/ui/LocalTime";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatCard, type StatTone } from "@/components/ui/StatCard";
+import { StatusBadge, type BadgeTone } from "@/components/ui/StatusBadge";
+import { actionButton, inputClass, primaryButton, secondaryButton } from "@/components/ui/styles";
 
 type FieldName = "topic" | "scheduledAt" | "durationMinutes" | "notes" | "status";
-type FieldErrors = Partial<Record<FieldName, string[]>>;
-
-type ApiResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; fieldErrors?: FieldErrors; signedOut?: boolean };
-
-// Calls one of the /api/study-sessions routes and returns its JSON or a readable error.
-async function callApi<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
-  try {
-    const response = await fetch(path, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
-    });
-    if (response.status === 401) {
-      return { ok: false, error: "Your session has ended. Please log in again.", signedOut: true };
-    }
-    const data = response.status === 204 ? null : await response.json();
-    if (!response.ok) {
-      return { ok: false, error: data?.error ?? "Something went wrong.", fieldErrors: data?.fieldErrors };
-    }
-    return { ok: true, data: data as T };
-  } catch {
-    return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
-  }
-}
-
-// Times must be shown in the viewer's time zone, which the server doesn't know.
-// useSyncExternalStore returns false while rendering on the server and during
-// hydration, then true in the browser, so the time is only formatted client-side.
-const noSubscribe = () => () => {};
-function useIsClient() {
-  return useSyncExternalStore(noSubscribe, () => true, () => false);
-}
-
-function LocalTime({ iso }: { iso: string }) {
-  const isClient = useIsClient();
-  return <time dateTime={iso}>{isClient ? formatSessionTime(iso) : "…"}</time>;
-}
-
-const STATUS_BADGE: Record<StudySessionStatus, string> = {
-  PLANNED: "bg-blue-100 text-blue-800",
-  COMPLETED: "bg-green-100 text-green-800",
-  CANCELLED: "bg-slate-200 text-slate-700",
+const STATUS_TONE: Record<StudySessionStatus, BadgeTone> = {
+  PLANNED: "planned",
+  COMPLETED: "completed",
+  CANCELLED: "cancelled",
 };
 
 const DEFAULT_DURATION = "60";
@@ -73,7 +41,7 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
   const [status, setStatus] = useState<StudySessionStatus>("PLANNED");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<FieldName>>({});
   const [busyId, setBusyId] = useState<string | null>(null); // "form" or a session id
   const [announcement, setAnnouncement] = useState("");
 
@@ -114,7 +82,7 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
 
     const scheduledIso = scheduledAt ? fromLocalInputValue(scheduledAt) : null;
     const duration = Number(durationMinutes);
-    const errors: FieldErrors = {};
+    const errors: FieldErrors<FieldName> = {};
     if (!topic.trim()) errors.topic = ["Enter what you will study."];
     if (!scheduledIso) errors.scheduledAt = ["Choose a date and time."];
     if (!Number.isInteger(duration) || duration < 5 || duration > 600) {
@@ -125,15 +93,20 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
       return;
     }
 
-    const payload = { topic: topic.trim(), scheduledAt: scheduledIso, durationMinutes: duration, notes: notes.trim() };
+    const payload = {
+      topic: topic.trim(),
+      scheduledAt: scheduledIso,
+      durationMinutes: duration,
+      notes: notes.trim(),
+    };
     setBusyId("form");
     const result =
       editingId !== null
-        ? await callApi<{ studySession: StudySessionDTO }>(`/api/study-sessions/${editingId}`, {
+        ? await callApi<{ studySession: StudySessionDTO }, FieldName>(`/api/study-sessions/${editingId}`, {
             method: "PATCH",
             body: JSON.stringify({ ...payload, status }),
           })
-        : await callApi<{ studySession: StudySessionDTO }>("/api/study-sessions", {
+        : await callApi<{ studySession: StudySessionDTO }, FieldName>("/api/study-sessions", {
             method: "POST",
             body: JSON.stringify(payload),
           });
@@ -169,10 +142,13 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
 
   async function setSessionStatus(session: StudySessionDTO, next: StudySessionStatus) {
     setBusyId(session.id);
-    const result = await callApi<{ studySession: StudySessionDTO }>(`/api/study-sessions/${session.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status: next }),
-    });
+    const result = await callApi<{ studySession: StudySessionDTO }, FieldName>(
+      `/api/study-sessions/${session.id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status: next }),
+      },
+    );
     setBusyId(null);
 
     if (!result.ok) {
@@ -199,15 +175,10 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
     setAnnouncement(`Deleted "${session.topic}".`);
   }
 
-  const inputClass = (hasError: boolean) =>
-    `w-full rounded-lg border px-4 py-3 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-      hasError ? "border-red-600" : "border-slate-300 focus:border-blue-500"
-    }`;
-
   function fieldError(name: FieldName) {
     const messages = fieldErrors[name];
     return messages ? (
-      <p id={`${name}-error`} className="mt-1 text-sm text-red-700">
+      <p id={`${name}-error`} className="mt-1 text-sm text-red-800">
         {messages.join(" ")}
       </p>
     ) : null;
@@ -217,8 +188,6 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
   function renderSession(session: StudySessionDTO) {
     const busy = busyId === session.id;
     const missed = isPastPlanned(session, now);
-    const actionClass =
-      "rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60";
 
     return (
       <li key={session.id} className="rounded-lg border border-slate-200 p-5">
@@ -230,14 +199,10 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
             </p>
             {session.notes && <p className="mt-2 break-words text-sm text-slate-600">{session.notes}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className={`inline-block rounded-full px-3 py-1 text-xs font-medium ${STATUS_BADGE[session.status]}`}>
+              <StatusBadge tone={STATUS_TONE[session.status]}>
                 {SESSION_STATUS_LABEL[session.status]}
-              </span>
-              {missed && (
-                <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
-                  Time has passed
-                </span>
-              )}
+              </StatusBadge>
+              {missed && <StatusBadge tone="warning">Time has passed</StatusBadge>}
             </div>
           </div>
 
@@ -248,9 +213,9 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
                 onClick={() => setSessionStatus(session, "COMPLETED")}
                 disabled={busy}
                 aria-label={`Mark completed: ${session.topic}`}
-                className={`${actionClass} bg-green-50 text-green-800 hover:bg-green-100`}
+                className={actionButton("success")}
               >
-                Completed
+                Mark completed
               </button>
             )}
             {session.status === "PLANNED" && (
@@ -258,8 +223,8 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
                 type="button"
                 onClick={() => setSessionStatus(session, "CANCELLED")}
                 disabled={busy}
-                aria-label={`Cancel: ${session.topic}`}
-                className={`${actionClass} bg-slate-100 text-slate-800 hover:bg-slate-200`}
+                aria-label={`Cancel session: ${session.topic}`}
+                className={actionButton("neutral")}
               >
                 Cancel session
               </button>
@@ -269,8 +234,8 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
                 type="button"
                 onClick={() => setSessionStatus(session, "PLANNED")}
                 disabled={busy}
-                aria-label={`Mark planned again: ${session.topic}`}
-                className={`${actionClass} bg-slate-100 text-slate-800 hover:bg-slate-200`}
+                aria-label={`Plan again: ${session.topic}`}
+                className={actionButton("neutral")}
               >
                 Plan again
               </button>
@@ -280,7 +245,7 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
               onClick={() => handleEdit(session)}
               disabled={busy}
               aria-label={`Edit: ${session.topic}`}
-              className={`${actionClass} bg-blue-50 text-blue-700 hover:bg-blue-100`}
+              className={actionButton("primary")}
             >
               Edit
             </button>
@@ -289,7 +254,7 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
               onClick={() => handleDelete(session)}
               disabled={busy}
               aria-label={`Delete: ${session.topic}`}
-              className={`${actionClass} bg-red-50 text-red-700 hover:bg-red-100`}
+              className={actionButton("danger")}
             >
               Delete
             </button>
@@ -299,44 +264,38 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
     );
   }
 
-  const stats = [
-    { label: "Upcoming", value: String(summary.upcoming), tone: "text-blue-600" },
-    { label: "Completed", value: String(summary.completed), tone: "text-green-700" },
+  const stats: { label: string; value: string; tone: StatTone }[] = [
+    { label: "Upcoming", value: String(summary.upcoming), tone: "primary" },
+    { label: "Completed", value: String(summary.completed), tone: "success" },
     {
       label: "Time studied",
       value: summary.minutesStudied === 0 ? "0 min" : formatDuration(summary.minutesStudied),
-      tone: "text-blue-600",
+      tone: "primary",
     },
   ];
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">Study Sessions</h1>
-        <p className="mt-2 text-slate-600">Plan your study time and keep track of the sessions you finish.</p>
-      </header>
+    <div className="mx-auto flex max-w-5xl flex-col gap-8">
+      <PageHeader
+        title="Study Sessions"
+        description="Plan your study time and keep track of the sessions you finish."
+      />
 
       {/* Screen readers hear the result of each add, edit, delete or status change. */}
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
 
-      <section aria-label="Study summary" className="mb-8 grid gap-4 sm:grid-cols-3">
+      <section aria-label="Study summary" className="grid gap-4 sm:grid-cols-3">
         {stats.map((stat) => (
-          <div key={stat.label} className="rounded-xl bg-white p-5 shadow-sm">
-            <p className="text-sm text-slate-500">{stat.label}</p>
-            <p className={`mt-2 text-3xl font-bold ${stat.tone}`} suppressHydrationWarning>
-              {stat.value}
-            </p>
-          </div>
+          <StatCard key={stat.label} label={stat.label} value={stat.value} tone={stat.tone} />
         ))}
       </section>
 
-      <section className="mb-8 rounded-xl bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-xl font-semibold text-slate-900">
-          {editingId !== null ? "Edit Study Session" : "Plan a Study Session"}
-        </h2>
-
+      <Card
+        title={editingId !== null ? "Edit study session" : "Plan a study session"}
+        titleId="session-form-heading"
+      >
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label htmlFor="topic" className="mb-1 block text-sm font-medium text-slate-700">
@@ -390,12 +349,14 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
                 onChange={(event) => setDurationMinutes(event.target.value)}
                 aria-invalid={Boolean(fieldErrors.durationMinutes)}
                 aria-describedby={
-                  fieldErrors.durationMinutes ? "durationMinutes-hint durationMinutes-error" : "durationMinutes-hint"
+                  fieldErrors.durationMinutes
+                    ? "durationMinutes-hint durationMinutes-error"
+                    : "durationMinutes-hint"
                 }
                 className={inputClass(Boolean(fieldErrors.durationMinutes))}
                 required
               />
-              <p id="durationMinutes-hint" className="mt-1 text-sm text-slate-500">
+              <p id="durationMinutes-hint" className="mt-1 text-sm text-slate-600">
                 Between 5 and 600 minutes.
               </p>
               {fieldError("durationMinutes")}
@@ -445,51 +406,33 @@ export default function StudySessionManager({ initialSessions }: { initialSessio
           )}
 
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={busyId === "form"}
-              className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-70"
-            >
-              {busyId === "form" ? "Saving…" : editingId !== null ? "Save Changes" : "Add Study Session"}
+            <button type="submit" disabled={busyId === "form"} className={primaryButton}>
+              {busyId === "form" ? "Saving…" : editingId !== null ? "Save changes" : "Add study session"}
             </button>
             {editingId !== null && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="rounded-lg border border-slate-300 px-5 py-3 font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-              >
+              <button type="button" onClick={resetForm} className={secondaryButton}>
                 Cancel
               </button>
             )}
           </div>
         </form>
-      </section>
+      </Card>
 
-      <section aria-labelledby="upcoming-sessions" className="mb-8 rounded-xl bg-white p-6 shadow-sm">
-        <h2 id="upcoming-sessions" className="mb-5 text-xl font-semibold text-slate-900">
-          Upcoming Sessions
-        </h2>
+      <Card title="Upcoming sessions" titleId="upcoming-sessions">
         {upcoming.length === 0 ? (
-          <p className="py-6 text-center text-slate-500">No upcoming study sessions. Plan one above.</p>
+          <EmptyState message="No upcoming study sessions. Plan one above." />
         ) : (
-          <ul className="space-y-4">
-            {upcoming.map(renderSession)}
-          </ul>
+          <ul className="space-y-4">{upcoming.map(renderSession)}</ul>
         )}
-      </section>
+      </Card>
 
-      <section aria-labelledby="earlier-sessions" className="rounded-xl bg-white p-6 shadow-sm">
-        <h2 id="earlier-sessions" className="mb-5 text-xl font-semibold text-slate-900">
-          Earlier Sessions
-        </h2>
+      <Card title="Earlier sessions" titleId="earlier-sessions">
         {earlier.length === 0 ? (
-          <p className="py-6 text-center text-slate-500">Completed, cancelled and past sessions will appear here.</p>
+          <EmptyState message="Completed, cancelled and past sessions will appear here." />
         ) : (
-          <ul className="space-y-4">
-            {earlier.map(renderSession)}
-          </ul>
+          <ul className="space-y-4">{earlier.map(renderSession)}</ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

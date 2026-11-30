@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/metadata";
 
-const inter = Inter({
+// Inter is bundled with the app (app/fonts, SIL Open Font License) instead of being
+// downloaded from Google Fonts at build time, so builds never fail on a network hiccup.
+const inter = localFont({
+  src: "./fonts/inter-latin-variable.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
+  weight: "100 900",
+  display: "swap",
 });
 
 const DEFAULT_TITLE = `${SITE_NAME}: Student Study Planner`;

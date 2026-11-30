@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -31,4 +32,27 @@ export async function readJson(request: Request): Promise<unknown | null> {
 
 export function badJson() {
   return NextResponse.json({ error: "Request body must be JSON." }, { status: 400 });
+}
+
+export function serverError() {
+  return NextResponse.json({ error: "Something went wrong on our side. Please try again." }, { status: 500 });
+}
+
+/**
+ * Wraps a route handler so an unexpected failure (for example the database being
+ * unreachable) returns a predictable 500 JSON response instead of an HTML error page.
+ * The details are logged on the server and never sent to the browser.
+ */
+export function withErrorHandling<Args extends unknown[]>(
+  handler: (...args: Args) => Promise<Response>,
+): (...args: Args) => Promise<Response> {
+  return async (...args) => {
+    try {
+      return await handler(...args);
+    } catch (error) {
+      unstable_rethrow(error); // let Next.js handle its own control-flow errors
+      console.error("API route failed:", error);
+      return serverError();
+    }
+  };
 }

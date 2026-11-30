@@ -1,20 +1,10 @@
-
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { NavLinks } from "./NavLinks";
 
-export function MobileMenu({
-  userMenu,
-}: {
-  userMenu: ReactNode;
-}) {
+export function MobileMenu({ userMenu }: { userMenu: ReactNode }) {
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -57,9 +47,7 @@ export function MobileMenu({
       >
         <NavLinks onNavigate={() => setOpen(false)} />
 
-        <div className="mt-4 border-t border-slate-200 pt-4">
-          {userMenu}
-        </div>
+        <div className="mt-4 border-t border-slate-200 pt-4">{userMenu}</div>
       </nav>
     </>
   );

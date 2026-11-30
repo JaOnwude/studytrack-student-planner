@@ -1,0 +1,8 @@
+node_modules
+.next
+generated
+prisma/migrations
+package-lock.json
+.specify
+.github/skills
+*.md

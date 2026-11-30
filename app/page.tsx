@@ -16,7 +16,7 @@ const FEATURES = [
 ];
 
 const primaryButton =
-  "inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+  "inline-flex items-center justify-center rounded-lg bg-blue-800 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
 const secondaryButton =
   "inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
 
@@ -24,7 +24,10 @@ export default function HomePage() {
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-slate-200 bg-white">
-        <nav aria-label="Main" className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4">
+        <nav
+          aria-label="Main"
+          className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4"
+        >
           <Link
             href="/"
             aria-current="page"
@@ -48,13 +51,13 @@ export default function HomePage() {
 
       <main className="flex-1">
         <section className="mx-auto max-w-5xl px-4 py-16 sm:py-24">
-          <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Student planner</p>
+          <p className="text-sm font-semibold uppercase tracking-wide text-blue-800">Student planner</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
             Stay on top of every assignment and deadline.
           </h1>
           <p className="mt-5 max-w-2xl text-lg text-slate-600">
-            StudyTrack keeps your coursework in one place, so you always know what&apos;s due next and how much you&apos;ve
-            already finished.
+            StudyTrack keeps your coursework in one place, so you always know what&apos;s due next and how
+            much you&apos;ve already finished.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="/register" className={primaryButton}>
@@ -84,7 +87,9 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
-        <p className="mx-auto max-w-5xl px-4 py-6 text-sm text-slate-600">StudyTrack · WDD 430 Team 02 project</p>
+        <p className="mx-auto max-w-5xl px-4 py-6 text-sm text-slate-600">
+          StudyTrack · WDD 430 Team 02 project
+        </p>
       </footer>
     </div>
   );

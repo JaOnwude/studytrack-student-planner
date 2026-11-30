@@ -18,7 +18,11 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 
 const assignmentFields = {
-  title: z.string().trim().min(1, "Enter an assignment title.").max(200, "Title must be 200 characters or fewer."),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Enter an assignment title.")
+    .max(200, "Title must be 200 characters or fewer."),
   description: z.string().trim().max(2000, "Description must be 2000 characters or fewer."),
   dueDate: z.iso.date("Enter a valid due date."),
   status: z.enum(["PENDING", "COMPLETED"]),
@@ -41,7 +45,11 @@ export type AssignmentInput = z.infer<typeof assignmentSchema>;
 export type AssignmentUpdate = z.infer<typeof assignmentUpdateSchema>;
 
 const studySessionFields = {
-  topic: z.string().trim().min(1, "Enter what you will study.").max(200, "Topic must be 200 characters or fewer."),
+  topic: z
+    .string()
+    .trim()
+    .min(1, "Enter what you will study.")
+    .max(200, "Topic must be 200 characters or fewer."),
   // An exact moment in time (ISO 8601 with a time zone, e.g. "2026-11-20T14:00:00.000Z").
   // The browser converts the student's local date and time before sending it.
   scheduledAt: z.iso.datetime({ offset: true, error: "Choose a valid date and time." }),

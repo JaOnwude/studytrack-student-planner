@@ -5,8 +5,7 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = {
   title: "Log in",
-  description:
-    "Log in to StudyTrack to see your assignments, deadlines, and study sessions.",
+  description: "Log in to StudyTrack to see your assignments, deadlines, and study sessions.",
 };
 
 export default function LoginPage() {
@@ -17,7 +16,7 @@ export default function LoginPage() {
       footer={
         <>
           New to StudyTrack?{" "}
-          <Link href="/register" className="font-semibold text-blue-700 underline-offset-2 hover:underline">
+          <Link href="/register" className="font-semibold text-blue-800 underline-offset-2 hover:underline">
             Create an account
           </Link>
         </>
