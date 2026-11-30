@@ -11,7 +11,9 @@ import { listAssignments } from "@/lib/assignments";
 import { requireUser } from "@/lib/dal";
 
 export const metadata: Metadata = {
-  title: "Assignment Deadlines",
+  title: "Deadlines",
+  description:
+    "Track upcoming assignment deadlines, prioritize academic tasks, and stay organized with StudyTrack.",
 };
 
 export default function DeadlinesPage() {
