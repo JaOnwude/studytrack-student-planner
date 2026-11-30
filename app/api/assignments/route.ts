@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { badJson, readJson, unauthorized, validationError } from "@/lib/api";
+import { badJson, readJson, unauthorized, validationError, withErrorHandling } from "@/lib/api";
 import { createAssignment, listAssignments } from "@/lib/assignments";
 import { getCurrentUser } from "@/lib/dal";
 import { assignmentSchema } from "@/lib/validation";
 
 // GET /api/assignments: the signed-in student's assignments, soonest due first.
-export async function GET() {
+export const GET = withErrorHandling(async () => {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
 
   return NextResponse.json({ assignments: await listAssignments(user.id) });
-}
+});
 
 // POST /api/assignments: create one. Body: { title, description?, dueDate: "YYYY-MM-DD" }
-export async function POST(request: Request) {
+export const POST = withErrorHandling(async (request: Request) => {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
 
@@ -25,4 +25,4 @@ export async function POST(request: Request) {
 
   const assignment = await createAssignment(user.id, parsed.data);
   return NextResponse.json({ assignment }, { status: 201 });
-}
+});

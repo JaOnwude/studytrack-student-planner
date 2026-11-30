@@ -165,4 +165,5 @@ Sign-up, login and logout use Server Actions in `app/(auth)/actions.ts`, and Aut
 - **The demo account is shared.** Anyone using it can change its data; `npm run db:seed-demo` resets it.
 - **Deadlines and study sessions are separate.** Linking a study session to an assignment would let students plan time for a specific deadline.
 - **No reminders.** Email or push reminders before a deadline or a planned session would make the app more useful.
+- **Dependency advisories.** `npm audit` reports 3 high-severity advisories in `effect`, a dependency of the Prisma CLI used only at build time. The only fix today is downgrading to Prisma 6, so we're waiting for a Prisma 7 update.
 - **Free-tier hosting.** The first request after a quiet period can be slower while the database wakes up.
